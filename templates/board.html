@@ -1,0 +1,148 @@
+<!DOCTYPE html>  
+<html>  
+<head>  
+    <meta charset="UTF-8">  
+    <title>CVE Management Portal</title>  
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">  
+    <link href="https://cdn.datatables.net/1.13.4/css/dataTables.bootstrap5.min.css" rel="stylesheet">  
+    <style>  
+        .status-column {  
+            min-height: 200px;  
+            background-color: #f8f9fa;  
+            padding: 5px;  
+            border-radius: 5px;  
+        }  
+        .cve-card {  
+            cursor: grab;  
+        }  
+        .kanban-header {  
+            background: #0d6efd;  
+            color: white;  
+            padding: 8px;  
+            border-radius: 5px;  
+        }  
+    </style>  
+</head>  
+<body class="p-4 bg-light">  
+  
+<div class="container-fluid">  
+  
+    <!-- Title -->  
+    <div class="mb-4">  
+        <h2 class="fw-bold">🔐 CVE Lifecycle Management Portal</h2>  
+        <p class="text-muted">Track vulnerabilities linked to software, manage remediation, and monitor status.</p>  
+    </div>  
+  
+    <!-- Table Section -->  
+    <div class="card mb-5 shadow-sm">  
+        <div class="card-header bg-primary text-white fw-bold">  
+            All Vulnerabilities (Software-Linked Only, No CPE, Proper CVE URIs)  
+        </div>  
+        <div class="card-body">  
+            <table id="cveTable" class="table table-striped table-hover" style="width:100%">  
+                <thead>  
+                    <tr>  
+                        <th>CVE ID</th>  
+                        <th>Software</th>  
+                        <th>Vendor</th>  
+                        <th>Version</th>  
+                        <th>Severity</th>  
+                        <th>CVSS Score</th>  
+                        <th>Status</th>  
+                        <th>Date Identified</th>  
+                        <th>Date Resolved</th>  
+                    </tr>  
+                </thead>  
+                <tbody>  
+                    {% for row in df %}  
+                    <tr>  
+                        <td>{{ row["CVE ID"] }}</td>  
+                        <td>{{ row["Software"] }}</td>  
+                        <td>{{ row["Vendor"] }}</td>  
+                        <td>{{ row["Version"] }}</td>  
+                        <td><span class="badge bg-{{ row['SeverityColor'] }}">{{ row["Severity"] }}</span></td>  
+                        <td>{{ row["CVSS Score"] }}</td>  
+                        <td>{{ row["Status"] }}</td>  
+                        <td>{{ row["Date Identified"] }}</td>  
+                        <td>{{ row["Date Resolved"] }}</td>  
+                    </tr>  
+                    {% endfor %}  
+                </tbody>  
+            </table>  
+        </div>  
+    </div>  
+  
+    <!-- Scrum Board Section -->  
+    <div class="card shadow-sm">  
+        <div class="card-header bg-success text-white fw-bold">  
+            Scrum Board  
+        </div>  
+        <div class="card-body">  
+            <div class="row" id="scrumBoard">  
+                {% for status in statuses %}  
+                <div class="col-md-4" data-status="{{ status }}">  
+                    <div class="kanban-header text-center mb-2">{{ status }}</div>  
+                    <div class="status-column" id="col-{{ status|replace(' ', '-') }}">  
+                        {% for row in grouped[status] %}  
+                        <div class="card mb-2 cve-card" data-cve="{{ row['CVE ID'] }}">  
+                            <div class="card-body">  
+                                <h6>{{ row["CVE ID"] }}</h6>  
+                                <span class="badge bg-{{ row['SeverityColor'] }}">{{ row["Severity"] }}</span>  
+                                <div>Vendor: {{ row["Vendor"] }}</div>  
+                                <div>Version: {{ row["Version"] }}</div>  
+                                <div>CVSS: {{ row["CVSS Score"] }}</div>  
+                            </div>  
+                        </div>  
+                        {% endfor %}  
+                    </div>  
+                </div>  
+                {% endfor %}  
+            </div>  
+        </div>  
+    </div>  
+  
+</div>  
+  
+<!-- JS Libraries -->  
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>  
+<script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>  
+<script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap5.min.js"></script>  
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>  
+  
+<script>  
+    // DataTable for the top table  
+    $(document).ready(function () {  
+        $('#cveTable').DataTable({  
+            pageLength: 5,  
+            lengthMenu: [5, 10, 25, 50],  
+            order: [[4, 'desc']]  
+        });  
+    });  
+  
+    // Enable drag-and-drop for Scrum board  
+    $(".status-column").each(function() {  
+        var col = this;  
+        new Sortable(col, {  
+            group: "shared",  
+            animation: 150,  
+            onAdd: function (evt) {  
+                var cve_id = $(evt.item).data("cve");  
+                var new_status = $(evt.to).closest(".col-md-4").data("status");  
+                $.ajax({  
+                    url: "/update_status",  
+                    type: "POST",  
+                    contentType: "application/json",  
+                    data: JSON.stringify({ cve_id: cve_id, status: new_status }),  
+                    success: function(resp) {  
+                        if (resp.success) {  
+                            console.log("Status updated:", cve_id, "->", new_status);  
+                        }  
+                    }  
+                });  
+            }  
+        });  
+    });  
+</script>  
+  
+</body>  
+</html>  
